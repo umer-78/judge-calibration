@@ -83,11 +83,11 @@ def calibration(rows, c, folds=5, seed=0):
             pred["raw"][te] = j[te]
             pred["quantile"][te] = quantile_map(j[tr], target[tr])(j[te])
             pred["isotonic"][te] = iso(j[te])
-            x = lambda idx: np.column_stack([np.ones(idx.sum()), iso(j[idx]), words[idx], own[idx]])
+            x = lambda idx: np.column_stack([np.ones(idx.sum()), iso(j[idx]), words[idx], own[idx]])  # noqa: B023 (used within this iteration)
             beta = np.linalg.lstsq(x(tr), target[tr], rcond=None)[0]
             pred["isotonic+length+family"][te] = np.clip(x(te) @ beta, 1, 5)
-        for k in out:
-            out[k].append(kappa(pred[k], truth))
+        for k, kappas in out.items():
+            kappas.append(kappa(pred[k], truth))
             mae[k].append(float(np.abs(pred[k] - truth).mean()))
     return {k: {"kappa": float(np.mean(out[k])), "mae": float(np.mean(mae[k]))} for k in out}
 
@@ -107,8 +107,8 @@ def disagreements(rows, c="Helpfulness", n=20):
     lines = [f"# The {n} largest judge-human disagreements on {c}", ""]
     for i in np.argsort(-np.abs(gap))[:n]:
         r = rows[i]
-        lines += [f"## {r['scenario']} / {r['model']} / {r['id']}: judge {r['gpt4'][c]:g}, "
-                  f"MTurk {r['mturk'][c]:g}, Scale {r['scale'][c]:g}", "",
+        lines += [(f"## {r['scenario']} / {r['model']} / {r['id']}: judge {r['gpt4'][c]:g}, "
+                  f"MTurk {r['mturk'][c]:g}, Scale {r['scale'][c]:g}"), "",
                   "**Instruction:** " + r["prompt"][:500].replace("\n", " "), "",
                   "**Output:** " + r["output"][:700].replace("\n", " "), ""]
     return "\n".join(lines)
@@ -129,9 +129,9 @@ def bench():
                      f"{k['mturk_scale']:.2f} ({s['mturk_scale']:.2f}) | {mu['judge']:.2f} / {mu['mturk']:.2f} / {mu['scale']:.2f} |")
     crit = result["criteria"]
     lines += ["", "## Biases", "",
-              "Length: partial rank correlation of score with output length, one human pool's score held fixed. "
+              ("Length: partial rank correlation of score with output length, one human pool's score held fixed. "
               "Family effect: how much higher a rater scores GPT-family outputs than Cohere's at the same score from one human pool. "
-              "Self-preference: the judge's family effect beyond the other human pool's.", "",
+              "Self-preference: the judge's family effect beyond the other human pool's."), "",
               "| Criterion | Length: judge | Length: other human pool | Judge's family effect | Beyond the human pools' (self-preference) | 95% interval |",
               "|---|---|---|---|---|---|"]
     lines += [f"| {c} | {crit[c]['length_bias']['judge']:+.2f} | {crit[c]['length_bias']['humans']:+.2f} | "
